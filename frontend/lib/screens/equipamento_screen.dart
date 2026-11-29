@@ -84,6 +84,8 @@ class _EquipamentoScreenState extends State<EquipamentoScreen> {
   void tentarDeNovo() {
     setState(() {
       pedido = context.read<EquipamentoService>().buscar(widget.id);
+      // A recusa pode chegar antes do rebuild. O FutureBuilder ainda a mostrará.
+      pedido.ignore();
     });
   }
 
