@@ -257,6 +257,13 @@ autenticação, sessão, CRUD, busca, recusas, isolamento entre contas e CORS.
 As evidências e os limites de cada verificação estão em
 [docs/conferencia-aulas.md](docs/conferencia-aulas.md).
 
+A atualização seguinte do app acrescentou validação do cadastro antes do envio e
+encerramento da sessão em 401 ([PR #10](https://github.com/Gabriel-de-Souza-Prado/controle_estoque_web_tcc/pull/10)),
+além da correção de nova tentativa no detalhe e seus testes
+([PR #11](https://github.com/Gabriel-de-Souza-Prado/controle_estoque_web_tcc/pull/11)).
+Versão do app conferida online: `7278304`, publicada em 29/11/2026.
+A API permanece em `acd07bb`; seu código não mudou nessa atualização do Flutter.
+
 A API usa o plano Free e pode levar cerca de um minuto para responder após ficar ociosa.
 
 Abrir a raiz da API no navegador também leva ao app. O formulário de login aparece automaticamente para quem ainda está sem sessão.
