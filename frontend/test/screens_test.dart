@@ -47,19 +47,6 @@ AuthService authDeMentira({
           409,
         );
       }
-      if (dados['senha'].length < 6) {
-        return http.Response(
-          jsonEncode({
-            'detail': [
-              {
-                'loc': ['body', 'senha'],
-                'msg': 'String should have at least 6 characters',
-              },
-            ],
-          }),
-          422,
-        );
-      }
       contas[dados['email']] = {'nome': dados['nome'], 'senha': dados['senha']};
       return http.Response(
         jsonEncode({'id': 2, 'nome': dados['nome'], 'email': dados['email']}),
@@ -370,19 +357,162 @@ void main() {
     },
   );
 
-  test('o service traduz a recusa da API: e-mail repetido (409) e campo inválido (422)', () async {
+  test('o service traduz a recusa de e-mail repetido da API', () async {
     final auth = authDeMentira();
     await expectLater(
       auth.cadastrar('Ana', 'ana@estoque.com', 'segredo123'),
       recusadoCom('Já existe uma conta com este e-mail.'),
     );
-    await expectLater(
-      auth.cadastrar('Bia', 'bia@estoque.com', '123'),
-      recusadoCom('senha: String should have at least 6 characters'),
-    );
     expect(auth.logado, isFalse);
     expect(await tokenGuardado(), isNull);
   });
+
+  test('cadastro inválido é recusado antes de qualquer pedido HTTP', () async {
+    final auth = authDeMentira();
+    pedidos = 0;
+    for (final caso in [
+      [
+        'A',
+        'bia@estoque.com',
+        'segredo456',
+        'O nome precisa ter pelo menos 2 caracteres.',
+      ],
+      [
+        '😀',
+        'bia@estoque.com',
+        'segredo456',
+        'O nome precisa ter pelo menos 2 caracteres.',
+      ],
+      [
+        '   ',
+        'bia@estoque.com',
+        'segredo456',
+        'Preencha o nome, o e-mail e a senha.',
+      ],
+      for (final email in [
+        'bia',
+        'bia@estoque',
+        'bia@@estoque.com',
+        'bia @estoque.com',
+        'bia@estoque..com',
+      ])
+        ['Bia', email, 'segredo456', 'Informe um endereço de e-mail válido.'],
+      [
+        'Bia',
+        'bia@estoque.com',
+        '123',
+        'A senha precisa ter pelo menos 6 caracteres.',
+      ],
+      [
+        'Bia',
+        'bia@estoque.com',
+        '😀😀😀',
+        'A senha precisa ter pelo menos 6 caracteres.',
+      ],
+    ]) {
+      await expectLater(
+        auth.cadastrar(caso[0], caso[1], caso[2]),
+        recusadoCom(caso[3]),
+      );
+    }
+    expect(pedidos, 0);
+    expect(auth.logado, isFalse);
+    expect(await tokenGuardado(), isNull);
+  });
+
+  testWidgets('cadastro inválido mantém os campos e mostra a recusa sem rede', (
+    tester,
+  ) async {
+    await tester.pumpWidget(appDeMentira(authDeMentira()));
+    pedidos = 0;
+    await preencherECadastrar(tester, 'bia@estoque', 'segredo456');
+    expect(find.byType(CadastroScreen), findsOneWidget);
+    expect(find.text('Informe um endereço de e-mail válido.'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.text('Informe um endereço de e-mail válido.'))
+          .style
+          ?.color,
+      Colors.red,
+    );
+    final campos = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .toList();
+    expect(campos[0].controller!.text, 'Bia');
+    expect(campos[1].controller!.text, 'bia@estoque');
+    expect(campos[2].controller!.text, 'segredo456');
+    expect(find.widgetWithText(ElevatedButton, 'Cadastrar'), findsOneWidget);
+    expect(pedidos, 0);
+  });
+
+  test(
+    'cadastro normaliza nome/e-mail e preserva os espaços da senha',
+    () async {
+      final auth = authDeMentira();
+      await auth.cadastrar(' Bia ', ' bia@estoque.com ', ' senha12 ');
+      expect(auth.usuarioAtual?.nome, 'Bia');
+      expect(auth.usuarioAtual?.email, 'bia@estoque.com');
+      expect(auth.logado, isTrue);
+    },
+  );
+
+  test(
+    'uma recusa 422 da API continua chegando à tela após a validação local',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      var chamadas = 0;
+      final auth = AuthService(
+        UsuarioRepository(
+          cliente: MockClient((pedido) async {
+            chamadas++;
+            return http.Response(
+              jsonEncode({
+                'detail': [
+                  {
+                    'loc': ['body', 'email'],
+                    'msg': 'Informe um endereço de e-mail válido.',
+                  },
+                ],
+              }),
+              422,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }),
+        ),
+      );
+      await expectLater(
+        auth.cadastrar('Bia', 'bia@estoque.com', 'segredo456'),
+        recusadoCom('email: Informe um endereço de e-mail válido.'),
+      );
+      expect(chamadas, 1);
+      expect(auth.logado, isFalse);
+      expect(await tokenGuardado(), isNull);
+    },
+  );
+
+  test(
+    'falha de conexão usa mensagem para o usuário no login e no cadastro',
+    () async {
+      final auth = authDeMentira(apiFora: true);
+      const mensagem =
+          'Não consegui conectar ao servidor. Tente novamente em instantes.';
+      await expectLater(
+        auth.entrar('bia@estoque.com', 'segredo456'),
+        throwsA(
+          isA<ErroDeLogin>().having(
+            (erro) => erro.mensagem,
+            'mensagem',
+            mensagem,
+          ),
+        ),
+      );
+      await expectLater(
+        auth.cadastrar('Bia', 'bia@estoque.com', 'segredo456'),
+        recusadoCom(mensagem),
+      );
+      expect(auth.logado, isFalse);
+    },
+  );
 
   test('entrar guarda o token no aparelho', () async {
     final auth = authDeMentira();

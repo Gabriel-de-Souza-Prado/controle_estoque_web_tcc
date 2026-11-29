@@ -28,6 +28,13 @@ forem analisadas ou uma pendência mudar de situação.
   não passe a sessão pelos construtores. Logout apaga a sessão e limpa a pilha.
   A persistência já implementada antecipa conteúdo seguinte; não a remova para
   reproduzir o estágio intermediário em que F5 apagava a sessão.
+- O Encontro 10 confirmou cadastro seguido do login existente, TokenRepository,
+  restauração antes do runApp e Provider.value para a sessão já criada. Na restauração,
+  remova o token em 401; falha de rede ou 500 não comprova que ele é inválido.
+  Após autorização do usuário, o AuthService valida nome/e-mail/senha antes da rede.
+  Operações de equipamentos com 401 encerram a sessão correspondente e o guarda
+  mostra login; erros 500 ou de rede mantêm a sessão. Uma resposta atrasada de um
+  token anterior não deve apagar uma sessão nova. Services continuam sem widgets/HTTP.
 - O destino das alterações é o sistema online no Render com PostgreSQL no Neon.
   O usuário confirmou o workspace WEB III - ESTOQUE. Trabalhe somente nos serviços
   progweb3-estoque-app e progweb3-estoque-api. Não acesse nem altere gestati-demo

@@ -28,6 +28,9 @@ as decisões do usuário e as observações técnicas estão identificadas à pa
 - Após a análise do Encontro 09, o usuário pediu resolver as pendências antes
   de continuar: centralizar os retornos à listagem na composição das rotas e
   avançar na publicação/validação das correções já autorizadas.
+- Após a análise do Encontro 10, o usuário autorizou corrigir os pontos encontrados:
+  validação do cadastro antes da rede, retorno ao login por 401 durante operações
+  e mensagens de conexão apropriadas ao sistema publicado.
 
 ## Roteiro da apresentação
 
@@ -674,9 +677,133 @@ As pendências de organização das rotas, publicação e validação online des
 estão resolvidas. A revisão das aulas seguintes continua necessária para os pontos
 de cadastro/formulário e demais diferenças já registradas.
 
+## Encontro 10
+
+Fonte: "Cadastro pelo app e a sessão guardada", apresentação e tutorial de
+dezesseis passos, com meta no passo 13. Material fornecido por texto colado.
+
+Requisitos explícitos da meta:
+
+- Cadastro usa as mesmas camadas do login: tela → service → UsuarioRepository
+  → API. POST /usuarios/ envia nome, email e senha em JSON com Content-Type
+  application/json; somente 201 é sucesso. Os campos seguem UsuarioCriar da API.
+- Service recusa campos vazios antes da rede, cria a conta e reaproveita entrar.
+  A tela abre inicio limpando a pilha; não pede a senha novamente após criar conta.
+- RecusaDaApi leva código/frase do repository ao service; 409 ganha frase amigável
+  de e-mail repetido e 422 mostra campo/mensagem do detail. Conta criada com falha
+  no login automático recebe orientação para tentar pelo login.
+- Tela de cadastro tem controllers, dispose, carregamento, botão desabilitado,
+  async/await, mounted, erro visível em vermelho e link Já tenho conta.
+- TokenRepository concentra SharedPreferences, chave token, ler/salvar/apagar.
+  No navegador, o pacote guarda em localStorage como flutter.token. Não guardar senha.
+- Ao entrar, guardar token/usuário na memória, persistir o token com await e notificar.
+- main assíncrono chama ensureInitialized, cria/restaura a sessão antes do runApp,
+  fornece a instância existente com ChangeNotifierProvider.value e abre inicio,
+  que continua protegido pelo guarda.
+- Restaurar sem token não chama a API. Com token, consultar GET /usuarios/eu com
+  Bearer antes de considerá-lo válido. Token recusado com 401 é removido; sem resposta
+  da API, manter o token guardado, abrir login e tentar restaurar na próxima abertura.
+- Logout aguarda apagar o token, limpa token/usuário da memória, notifica e limpa
+  a pilha. F5 depois do logout não restaura a sessão.
+- Testes usam MockClient e SharedPreferences.setMockInitialValues. A aula termina
+  com 22 testes, incluindo cadastro automático/recusas e persistência/restauração/logout.
+- README documenta cadastro, recusas, TokenRepository, restauração antes da abertura
+  e logout. Entrega na plataforma já confirmada pelo usuário.
+- Conceito para explicar: sair apaga as cópias locais, sem avisar a API. Uma cópia
+  anterior do JWT continua válida até expirar; a aula não implementa revogação no servidor.
+
+Conferência do projeto:
+
+- UsuarioRepository.cadastrar, AuthService.cadastrar e CadastroScreen já seguem
+  esse fluxo. JSON/HTTP ficam no repository; service trata campos vazios, cadastro,
+  login automático e recusas; tela mostra erro em vermelho e conserva os campos.
+- Campos, helper de senha mínima, teclado de e-mail, rolagem e maxWidth 400 presentes.
+  mounted também é verificado no tratamento de erro, além do sucesso.
+- AuthService.logado exige token e usuarioAtual, uma condição mais completa que
+  o token isolado do exemplo. A identidade já vem de /usuarios/eu.
+- TokenRepository e SharedPreferences presentes; senha não é persistida. main,
+  Provider.value, initialRoute inicio, guarda e logout assíncrono correspondem ao
+  código final desta aula. As diferenças antecipadas no Encontro 09 estão confirmadas.
+- restaurar apaga somente em RecusaDaApi com status 401. A apresentação distingue
+  token inválido de API indisponível; o código colado do tutorial, no entanto, apaga
+  em qualquer RecusaDaApi. Manter nossa distinção: um 500 não comprova token inválido.
+- API já traduz os erros 422 para português, conforme correção do Encontro 07.
+  Não voltar às mensagens inglesas do exemplo desta aula. O repository preserva
+  campo/mensagem; os testes atuais ainda têm um exemplo de 422 simulado em inglês,
+  que testa o repasse genérico. A tradução real é coberta no backend.
+- README já descrevia cadastro automático e persistência; recebeu a explicação
+  explícita de POST /usuarios/, recusas e distinção entre 401 e indisponibilidade.
+- Nenhuma correção obrigatória nova para a meta deste encontro foi encontrada.
+
+Pendências identificadas na análise, corrigidas após autorização abaixo:
+
+- Continua a pendência do Encontro 01: validar no app nome mínimo, e-mail malformado
+  e senha curta antes do envio. Este Encontro 10 usa TextField e confere apenas
+  vazios no service, deixando os demais casos à API de propósito. Isso não elimina
+  o requisito geral do Encontro 01; acompanhar a aula de formulário/validação.
+- A frase de falha de conexão ainda menciona uvicorn, como no exemplo local.
+  Para o app publicado, permanece a melhoria de feedback já registrada no Encontro 08.
+- A listagem aparece explicitamente como "Fora da meta". Nosso app já lista
+  equipamentos por dono, com carregamento, erro/nova tentativa, lista vazia e filtros.
+- O extra menciona voltar ao login após 401 da listagem. Hoje EquipamentoService
+  transforma RecusaDaApi em mensagem e mantém AuthService logado; se o token vencer
+  com a tela aberta, a tela mostra o erro e não encerra automaticamente a sessão.
+  O guarda acompanha a memória da sessão, sem validar o token por si só. Registrar
+  essa diferença opcional para a revisão da listagem; não confundir com restaurar,
+  que já remove token recusado ao reabrir. A correção autorizada está descrita abaixo.
+
+Evidências e limites:
+
+- Conferidos os 23 testes existentes de screens_test.dart: incluem os 22 casos
+  da aula e um adicional para API sem resposta mantendo o token. Verificados
+  assertions de cadastro, 409/422, token salvo, restauração sem rede quando vazio,
+  restauração válida, token recusado removido, notificações e logout apagando a cópia.
+- Esses testes e a suíte completa passaram na etapa anterior, com o mesmo código:
+  **62 testes Flutter**, análise Dart sem problemas e build web concluído.
+  Não houve alteração de código de execução/testes nem repetição da suíte nesta análise.
+- A publicação do commit acd07bb e a validação online da etapa anterior continuam
+  registradas acima: cadastro/login pela API; login, perfil, F5 e logout no navegador.
+  Cadastro com entrada automática pela interface é coberto pelos widgets com rede
+  simulada; não foi executado novamente no navegador nesta análise.
+- Nesta etapa, alterados somente README, AGENTS.md e este registro local. Não houve
+  novo deploy, edição de localStorage, interrupção da API ou alteração de dados online.
+
+### Correções autorizadas após o Encontro 10
+
+- AuthService.cadastrar agora apara nome/e-mail, recusa vazios, nome com menos de
+  dois caracteres, e-mail sem formato básico válido e senha com menos de seis
+  caracteres antes de qualquer HTTP. O formato confere um @, domínio com ponto
+  e ausência de espaços/pontos vazios no domínio; EmailStr da API continua sendo
+  a validação definitiva. Não foi adicionado pacote ou repetida a unicidade do banco.
+- A contagem usa runes.length para contar caracteres Unicode como Python, em vez
+  de contar unidades UTF-16. A senha não é aparada; espaços fazem parte da credencial.
+  O login apara somente o e-mail, incluindo o reaproveitado pelo cadastro automático.
+- CadastroScreen mantém os campos e mostra ErroDeCadastro em vermelho, com botão
+  reabilitado. As validações ficam no service, sem HTTP/JSON nas telas.
+- EquipamentoService trata 401 no caminho compartilhado de listar, buscar, criar,
+  atualizar e excluir: aguarda AuthService.sair, que apaga a cópia persistida e a
+  memória e notifica. RotaProtegida reage e mostra login. Nenhum Navigator ou widget
+  foi adicionado ao service; API, token JWT e regras de acesso por dono permanecem iguais.
+- Só encerra se o token recusado ainda for o da sessão atual; uma resposta atrasada
+  de uma conta/sessão anterior não deve apagar o login feito depois. Rede/500 não
+  encerram sessão, e a restauração preserva a distinção existente entre 401 e falha de rede.
+- Login, cadastro e equipamentos usam a mensagem de conexão: "Não consegui conectar
+  ao servidor. Tente novamente em instantes.", sem citar uvicorn ou instruções de operação.
+- Removida a simulação antiga de senha curta em inglês. A recusa 422 da API continua
+  testada em português por resposta explícita com dados que passaram na validação local.
+- Dez testes novos: cadastro inválido sem HTTP (incluindo Unicode e e-mail malformado),
+  erro visível e campos preservados, normalização sem alterar senha, repasse de 422,
+  mensagem de conexão, 401 nas cinco operações, preservação em rede/500, 401 atrasado
+  e widgets da listagem/formulário voltando ao login e recusando reabrir a lista sem sessão.
+- Suíte completa Flutter: **72 testes passaram**. dart analyze: **No issues found!**.
+  Código e testes formatados. Build web de produção concluído com API_URL HTTPS.
+- Alterações restritas ao Flutter e à documentação; o backend não foi alterado,
+  e sua última execução continua com 55 testes e 36 subtestes aprovados.
+  Publicação e verificação online desta correção ainda em andamento.
+
 ## Continuidade
 
-Os Encontros 10 em diante ainda não foram fornecidos para esta revisão.
+Os Encontros 11 em diante ainda não foram fornecidos para esta revisão.
 Os Encontros 04–05 confirmaram as responsabilidades de controller, service e repository
 e a localização do tradutor HTTP no main. O Encontro 06 confirmou hash, login, JWT,
 proteção por Depends e o uso de Usuario como resultado da dependência no controller.
@@ -690,6 +817,10 @@ O Encontro 09 confirmou Provider, rotas nomeadas, guarda, menu e logout. A monta
 direta da listagem em duas telas foi centralizada no main.dart; os 62 testes passaram,
 a análise não apontou problemas e o build web foi gerado. As correções estão
 publicadas e verificadas no workspace WEB III - ESTOQUE confirmado pelo usuário.
+O Encontro 10 confirmou cadastro automático, TokenRepository, restauração antes
+do runApp e logout persistido. Validação local do cadastro, feedback de conexão e
+retorno ao login por 401 nas operações foram corrigidos após autorização; 72 testes
+Flutter passaram. Concluir a publicação e a verificação online desta etapa.
 Continuar acompanhando as diferenças registradas
 sem reorganizar o código antes de considerar o restante do material e as decisões do usuário.
 Não presumir que todos os checklists dos documentos antigos representam requisitos já conferidos.

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../models/usuario_model.dart';
 import '../repositories/token_repository.dart';
 import '../repositories/usuario_repository.dart';
@@ -28,7 +29,7 @@ class ErroDeCadastro implements Exception {
 // estiver de olho.
 class AuthService extends ChangeNotifier {
   AuthService(this._repository, {TokenRepository? tokens})
-      : _tokens = tokens ?? TokenRepository();
+    : _tokens = tokens ?? TokenRepository();
 
   final UsuarioRepository _repository;
   final TokenRepository _tokens;
@@ -40,6 +41,7 @@ class AuthService extends ChangeNotifier {
   bool get logado => _token != null && _usuarioAtual != null;
 
   Future<void> entrar(String email, String senha) async {
+    email = email.trim();
     if (email.isEmpty || senha.isEmpty) {
       throw ErroDeLogin('Preencha o e-mail e a senha.');
     }
@@ -51,7 +53,9 @@ class AuthService extends ChangeNotifier {
         quem = await _repository.obterUsuarioAtual(recebido);
       }
     } catch (e) {
-      throw ErroDeLogin('Não consegui falar com a API. O uvicorn está rodando?');
+      throw ErroDeLogin(
+        'Não consegui conectar ao servidor. Tente novamente em instantes.',
+      );
     }
     if (recebido == null) {
       throw ErroDeLogin('E-mail ou senha incorretos.');
@@ -64,8 +68,21 @@ class AuthService extends ChangeNotifier {
 
   // Cria a conta e já entra com ela, pelo mesmo caminho do login.
   Future<void> cadastrar(String nome, String email, String senha) async {
+    nome = nome.trim();
+    email = email.trim();
     if (nome.isEmpty || email.isEmpty || senha.isEmpty) {
       throw ErroDeCadastro('Preencha o nome, o e-mail e a senha.');
+    }
+    if (nome.runes.length < 2) {
+      throw ErroDeCadastro('O nome precisa ter pelo menos 2 caracteres.');
+    }
+    // Confere o formato básico; a API continua sendo a validação definitiva.
+    final formatoEmail = RegExp(r'^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$');
+    if (!formatoEmail.hasMatch(email)) {
+      throw ErroDeCadastro('Informe um endereço de e-mail válido.');
+    }
+    if (senha.runes.length < 6) {
+      throw ErroDeCadastro('A senha precisa ter pelo menos 6 caracteres.');
     }
     try {
       await _repository.cadastrar(nome, email, senha);
@@ -76,9 +93,13 @@ class AuthService extends ChangeNotifier {
       }
       throw ErroDeCadastro(e.mensagem);
     } on ErroDeLogin {
-      throw ErroDeCadastro('Conta criada, mas não consegui entrar. Tente pelo login.');
+      throw ErroDeCadastro(
+        'Conta criada, mas não consegui entrar. Tente pelo login.',
+      );
     } catch (e) {
-      throw ErroDeCadastro('Não consegui falar com a API. O uvicorn está rodando?');
+      throw ErroDeCadastro(
+        'Não consegui conectar ao servidor. Tente novamente em instantes.',
+      );
     }
   }
 
