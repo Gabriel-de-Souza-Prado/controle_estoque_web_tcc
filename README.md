@@ -96,6 +96,13 @@ importar ou construir outras telas.
 O login fica centralizado em uma caixa de até 400 pixels, com rolagem para
 janelas baixas e teclado de e-mail no campo correspondente.
 
+A listagem faz `GET /equipamentos/` pelas camadas do app, com Bearer, e mostra
+carregando, erro com **Tentar de novo**, lista vazia ou os equipamentos da conta.
+O pedido nasce no `initState`, fora do `build`. Tocar numa linha abre a rota
+`/equipamento` levando só o id nos argumentos; o detalhe faz
+`GET /equipamentos/{id}` para obter os dados atuais. Voltar sem alterações mantém
+a lista anterior. Recarregar o detalhe perde os argumentos e mostra a lista protegida.
+
 O app lista, consulta, cria, edita e exclui equipamentos pelas camadas tela → `EquipamentoService` → `EquipamentoRepository`. Os pedidos protegidos enviam `Authorization: Bearer <token>`. O botão **+** abre `FormularioScreen` vazio; **Editar** abre o mesmo formulário preenchido. O formulário envia os campos DTI, modelo, número de série, categoria, status, departamento e observação. A API atribui o id e registra o usuário que cadastrou o equipamento.
 
 A validação acontece nas duas pontas: `Form`, `TextFormField` e seus validadores conferem os campos antes do envio; a API repete as validações e aplica as regras do banco. DTI repetido retorna **409**, campos inválidos retornam **422** e status inválido ou manutenção sem observação retornam **400**. As mensagens da API aparecem na tela, mantendo os dados digitados. As regras valem também para a edição parcial por `PATCH`.
@@ -195,7 +202,7 @@ reaplicação, além de conferir que um banco já atualizado mantém seus depart
 registros após uma recusa. `tests/test_service.py` verifica a decisão sobre o dono
 com um repositório simulado, sem HTTP e sem banco.
 
-O Flutter tem **72 testes**, com HTTP e armazenamento de sessão simulados. `formulario_test.dart` verifica validação sem API; `lista_test.dart` verifica os dados recebidos e a lista vazia; `login_layout_test.dart` verifica login com rolagem em janela baixa e campos centralizados em tela ampla. Os demais testes cobrem autenticação, CRUD, busca/filtro, navegação, avisos, recusas e contratos HTTP.
+O Flutter tem **74 testes**, com HTTP e armazenamento de sessão simulados. `formulario_test.dart` verifica validação sem API; `lista_test.dart` verifica os dados recebidos e a lista vazia; `login_layout_test.dart` verifica login com rolagem em janela baixa e campos centralizados em tela ampla. Os demais testes cobrem autenticação, CRUD, busca/filtro, navegação, avisos, recusas e contratos HTTP.
 
 As duas pontas foram vistas falhando com uma regra temporariamente quebrada e passando após a restauração. Veja a [evidência e os detalhes da aula 14](docs/aula14.md).
 

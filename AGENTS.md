@@ -35,6 +35,11 @@ forem analisadas ou uma pendência mudar de situação.
   Operações de equipamentos com 401 encerram a sessão correspondente e o guarda
   mostra login; erros 500 ou de rede mantêm a sessão. Uma resposta atrasada de um
   token anterior não deve apagar uma sessão nova. Services continuam sem widgets/HTTP.
+- O Encontro 11 confirmou Future guardado no initState, estados waiting → erro →
+  vazio → lista e detalhe buscando de novo pelo id. Preserve a volta sem recarregar
+  a lista quando não houve mudança. Nas novas tentativas, registre pedido.ignore()
+  para tratar respostas de erro que cheguem antes do rebuild; o FutureBuilder
+  continua exibindo o erro. Há regressão de 404 repetido e de carregamento nos testes.
 - O destino das alterações é o sistema online no Render com PostgreSQL no Neon.
   O usuário confirmou o workspace WEB III - ESTOQUE. Trabalhe somente nos serviços
   progweb3-estoque-app e progweb3-estoque-api. Não acesse nem altere gestati-demo

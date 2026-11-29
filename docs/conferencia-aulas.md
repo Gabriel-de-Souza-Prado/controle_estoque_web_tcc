@@ -799,11 +799,93 @@ Evidências e limites:
   Código e testes formatados. Build web de produção concluído com API_URL HTTPS.
 - Alterações restritas ao Flutter e à documentação; o backend não foi alterado,
   e sua última execução continua com 55 testes e 36 subtestes aprovados.
-  Publicação e verificação online desta correção ainda em andamento.
+  Publicação e verificação online desta correção concluídas conforme abaixo.
+
+### Publicação das correções do Encontro 10
+
+- [PR #10](https://github.com/Gabriel-de-Souza-Prado/controle_estoque_web_tcc/pull/10)
+  integrado à main no commit 23e150e969da174ec63a5f621eb1de7ccd20b98b.
+  Apenas o frontend recebeu deploy manual, pois não apareceu build automático.
+- App: deploy dep-dc689mec6qcc73bdnk0g, **live** em 29/11/2026 às 17:03:53
+  de Brasília. A API permaneceu no deploy anterior, sem mudanças de código/configuração.
+- No navegador publicado: nome de um caractere, e-mail sem ponto no domínio e
+  senha de três caracteres mostraram as novas recusas locais, com campos preservados
+  e botão Cadastrar novamente disponível. E-mail já existente mostrou a recusa da API.
+- Cadastro válido pela interface criou a conta sintética Verificacao Aula Dez e
+  entrou automaticamente, mostrando nome/e-mail e Conta criada. F5 restaurou a sessão;
+  Sair e novo F5 mantiveram o login. Nenhum erro no console na conferência final.
+- A conta sintética permanece sem equipamentos. Nenhuma senha/token foi salva
+  na documentação. gestati-demo e recursos do My Workspace não foram acessados.
+- O retorno em 401 durante operações foi verificado pelos testes de service e
+  widgets com respostas HTTP simuladas. Não houve expiração forçada de JWT,
+  mudança da chave do servidor nem interrupção do serviço publicado para provocar falhas.
+
+## Encontro 11
+
+Fonte: "A listagem e o detalhe, com os dados de verdade", apresentação e tutorial
+de quatorze passos, com meta no passo 11, fornecido por texto colado.
+
+Requisitos explícitos:
+
+- Model da entidade com campos do contrato público e fromJson; repository faz
+  GET da lista e GET por id com Bearer, verifica 200, converte JSON em models e
+  lança RecusaDaApi nas recusas. A identidade continua determinada pela API.
+- Service recebe repository e sessão, obtém o token, traduz recusas/falhas de rede
+  e devolve dados. Não é ChangeNotifier e não guarda estado visual/lista.
+- Compor ambos os services acima do MaterialApp; registrar rota nomeada e protegida
+  do detalhe. Só o id inteiro vai nos arguments; a tela busca o registro atual na API.
+- Lista StatefulWidget cria e guarda o Future uma vez no initState, com context.read;
+  não fazer HTTP nem recriar pedidos no build. Tentar de novo usa setState e troca o Future.
+- FutureBuilder confere nesta ordem: esperando, erro, vazio, lista. Carregando tem
+  indicador; erro tem frase e Tentar de novo; vazio é mensagem amigável, sem erro;
+  lista é construída por linhas ListTile e cada toque abre o detalhe pelo nome.
+- Detalhe busca por id ao nascer, com carregamento/erro/nova tentativa/dados atuais.
+  404 é erro, não lista vazia. Voltar ao registro anterior não refaz a lista sozinho.
+- F5 no detalhe perde arguments e mostra lista. Id no endereço é explicado como
+  alternativa; o tutorial não exige introduzir URL dinâmica neste encontro.
+- Testes de lista, vazio, erro de rede e nova tentativa, carregamento com Completer,
+  detalhe por id, 404, F5, contrato dos repositories e tradução de erros no service.
+  O roteiro termina com 32 testes. README explica lista, estados e busca do detalhe.
+- Status por ícone e RefreshIndicator são sugestões "Fora da meta", não obrigatórias.
+  Adaptar campos/rotas/textos ao controle de equipamentos, sem criar módulos de biblioteca.
+
+Conferência e correção:
+
+- EquipamentoModel, EquipamentoRepository e EquipamentoService atendem ao fluxo.
+  O repository concentra HTTP/JSON e os filtros; o service usa a sessão e traduz
+  recusas, incluindo o encerramento em 401 corrigido após o Encontro 10.
+- Os dois providers já ficam acima do MaterialApp. Provider aninhado e o
+  MultiProvider do exemplo têm a mesma função de composição neste projeto.
+- ProdutosScreen guarda o pedido no initState (com Future.microtask), e o
+  FutureBuilder prioriza waiting antes de hasError. Usa ListView.separated, que
+  constrói as linhas sob demanda e acrescenta divisores. Tem os quatro estados.
+- EquipamentoScreen recebe id inteiro e busca novamente a API. Lista envia só
+  equipamento.id nos arguments. O retorno só atualiza a lista quando edição ou
+  exclusão devolve true; a seta de voltar sem alterações preserva a lista anterior.
+- O tutorial retorna a lista de dentro do detalhe sem id, importando outra screen.
+  Nosso retorno já está no main.dart, preservando a centralização do Encontro 09,
+  com comportamento equivalente e sem voltar a importar telas entre si.
+- Status já aparece como texto na lista. Não foi adicionado RefreshIndicator nem
+  ícone específico por status só para cumprir uma sugestão opcional.
+- Faltavam provas específicas do carregamento e do 404 com repetição no detalhe.
+  Novo frontend/test/listagem_detalhe_test.dart cobre espera → erro de rede → nova
+  espera → dados, e detalhe 404 → 404 repetido → espera → dados atuais → voltar,
+  conferindo Bearer, id, um único pedido da lista e erro anterior oculto durante a espera.
+- O segundo teste falhou no código anterior: ErroDeEquipamentos escapou como erro
+  assíncrono não tratado ao repetir um 404 rápido, antes do FutureBuilder reconstruir
+  e acompanhar o novo pedido. Não era falha da API nem dos dados usados no teste.
+- EquipamentoScreen.tentarDeNovo agora registra pedido.ignore(), como a lista já
+  fazia. Isso trata o intervalo anterior ao rebuild; o Future e o erro continuam
+  disponíveis para o FutureBuilder exibir normalmente. Mantido o teste de regressão.
+- Após a correção: **74 testes Flutter passaram**; dart analyze sem problemas;
+  arquivos formatados. Build web com API_URL HTTPS concluído; publicação do ajuste
+  final em andamento.
 
 ## Continuidade
 
-Os Encontros 11 em diante ainda não foram fornecidos para esta revisão.
+## Continuidade
+
+Os Encontros 12 em diante ainda não foram fornecidos para esta revisão.
 Os Encontros 04–05 confirmaram as responsabilidades de controller, service e repository
 e a localização do tradutor HTTP no main. O Encontro 06 confirmou hash, login, JWT,
 proteção por Depends e o uso de Usuario como resultado da dependência no controller.
@@ -819,8 +901,10 @@ a análise não apontou problemas e o build web foi gerado. As correções estã
 publicadas e verificadas no workspace WEB III - ESTOQUE confirmado pelo usuário.
 O Encontro 10 confirmou cadastro automático, TokenRepository, restauração antes
 do runApp e logout persistido. Validação local do cadastro, feedback de conexão e
-retorno ao login por 401 nas operações foram corrigidos após autorização; 72 testes
-Flutter passaram. Concluir a publicação e a verificação online desta etapa.
+retorno ao login por 401 nas operações foram corrigidos, publicados e verificados
+após autorização; os 72 testes daquela etapa passaram. O Encontro 11 confirmou
+listagem/detalhe e revelou a falha de erro assíncrono na nova tentativa do detalhe;
+ela foi corrigida, com 74 testes aprovados. Concluir a publicação e verificação do ajuste final.
 Continuar acompanhando as diferenças registradas
 sem reorganizar o código antes de considerar o restante do material e as decisões do usuário.
 Não presumir que todos os checklists dos documentos antigos representam requisitos já conferidos.
