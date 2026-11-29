@@ -59,17 +59,25 @@ class MeuAppEstoque extends StatelessWidget {
             final argumento = ModalRoute.of(context)?.settings.arguments;
 
             return RotaProtegida(
-              tela: EquipamentoScreen(id: argumento is int ? argumento : null),
+              tela: argumento is int
+                  ? EquipamentoScreen(id: argumento)
+                  : const ProdutosScreen(),
             );
           },
           AppRoutes.movimentacoes: (context) =>
               const RotaProtegida(tela: MovimentacoesScreen()),
           AppRoutes.formulario: (context) {
-            final argumento = ModalRoute.of(context)?.settings.arguments;
+            final rota = ModalRoute.of(context);
+            final argumento = rota?.settings.arguments;
             return RotaProtegida(
-              tela: FormularioScreen(
-                equipamento: argumento is EquipamentoModel ? argumento : null,
-              ),
+              // Sem uma tela anterior, ninguém receberia o resultado do salvar.
+              tela: rota?.isFirst == true
+                  ? const ProdutosScreen()
+                  : FormularioScreen(
+                      equipamento: argumento is EquipamentoModel
+                          ? argumento
+                          : null,
+                    ),
             );
           },
           AppRoutes.perfil: (context) =>

@@ -5,12 +5,11 @@ import '../models/equipamento_model.dart';
 import '../routes.dart';
 import '../services/equipamento_service.dart';
 import '../widgets/aviso.dart';
-import 'produtos_screen.dart';
 
 class EquipamentoScreen extends StatefulWidget {
-  const EquipamentoScreen({super.key, this.id});
+  const EquipamentoScreen({super.key, required this.id});
 
-  final int? id;
+  final int id;
 
   @override
   State<EquipamentoScreen> createState() => _EquipamentoScreenState();
@@ -76,26 +75,20 @@ class _EquipamentoScreenState extends State<EquipamentoScreen> {
   void initState() {
     super.initState();
 
-    if (widget.id != null) {
-      final servico = context.read<EquipamentoService>();
-      pedido = Future<EquipamentoModel>.microtask(
-        () => servico.buscar(widget.id!),
-      );
-    }
+    final servico = context.read<EquipamentoService>();
+    pedido = Future<EquipamentoModel>.microtask(
+      () => servico.buscar(widget.id),
+    );
   }
 
   void tentarDeNovo() {
     setState(() {
-      pedido = context.read<EquipamentoService>().buscar(widget.id!);
+      pedido = context.read<EquipamentoService>().buscar(widget.id);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.id == null) {
-      return const ProdutosScreen();
-    }
-
     return Scaffold(
       appBar: AppBar(title: const Text('Detalhes do equipamento')),
       body: FutureBuilder<EquipamentoModel>(

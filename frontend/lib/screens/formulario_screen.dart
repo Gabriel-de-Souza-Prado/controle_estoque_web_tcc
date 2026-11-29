@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../models/equipamento_model.dart';
 import '../services/equipamento_service.dart';
 import '../widgets/aviso.dart';
-import 'produtos_screen.dart';
 
 /// Sem equipamento, cria. Com equipamento, edita os mesmos campos.
 class FormularioScreen extends StatefulWidget {
@@ -132,10 +131,6 @@ class _FormularioScreenState extends State<FormularioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Ao recarregar a URL, não existe uma tela esperando o resultado.
-    if (ModalRoute.of(context)?.isFirst == true) {
-      return const ProdutosScreen();
-    }
     return PopScope(
       canPop: !salvando,
       child: Scaffold(

@@ -49,15 +49,55 @@ def test_sem_token_a_api_recusa(cliente):
     assert resposta.status_code == 401
 
 
-def test_outra_conta_ve_o_estoque_sem_mudar_quem_cadastrou(cliente):
-    # Adaptação autorizada: técnicos trabalham no mesmo estoque.
+@pytest.mark.parametrize("filtros", [
+    {}, {"dti": "dti"}, {"departamento": "sup"}, {"status": "No Estoque"},
+    {"dti": "dti", "departamento": "sup", "status": "No Estoque"},
+])
+def test_lista_e_filtros_mostram_somente_equipamentos_do_token(cliente, filtros):
+    ana = entrar(cliente)
+    bruno = entrar(cliente, "bruno@example.com")
+    item_ana = criar(cliente, ana)
+    item_bruno = criar(cliente, bruno, dti="DTI002")
+    for headers, item in [(ana, item_ana), (bruno, item_bruno)]:
+        lista = cliente.get("/equipamentos/", params=filtros, headers=headers)
+        assert lista.status_code == 200
+        assert [registro["id"] for registro in lista.json()] == [item["id"]]
+        assert lista.json()[0]["dono_id"] == item["dono_id"]
+
+
+@pytest.mark.parametrize("metodo", ["get", "patch", "delete"])
+def test_outra_conta_nao_consulta_edita_ou_exclui_por_id(cliente, metodo):
     ana = entrar(cliente)
     bruno = entrar(cliente, "bruno@example.com")
     item = criar(cliente, ana)
-    lista = cliente.get("/equipamentos/", headers=bruno)
-    assert lista.status_code == 200
-    assert [registro["id"] for registro in lista.json()] == [item["id"]]
-    assert lista.json()[0]["dono_id"] == item["dono_id"]
+    caminho = f"/equipamentos/{item['id']}"
+    dados = {}
+    if metodo == "patch":
+        dados["json"] = {"modelo": "Alteração indevida", "dono_id": item["dono_id"]}
+
+    resposta = getattr(cliente, metodo)(caminho, headers=bruno, **dados)
+
+    assert resposta.status_code == 404
+    assert resposta.json() == {"detail": "Equipamento não encontrado"}
+    detalhe = cliente.get(caminho, headers=ana)
+    assert detalhe.status_code == 200
+    assert detalhe.json() == item
+
+
+def test_edicao_nao_transfere_equipamento_para_outro_dono(cliente):
+    ana = entrar(cliente)
+    bruno = entrar(cliente, "bruno@example.com")
+    item = criar(cliente, ana)
+    outro_usuario = cliente.get("/usuarios/eu", headers=bruno).json()
+
+    resposta = cliente.patch(f"/equipamentos/{item['id']}", headers=ana, json={
+        "modelo": "Notebook atualizado", "dono_id": outro_usuario["id"],
+    })
+
+    assert resposta.status_code == 200
+    assert resposta.json()["modelo"] == "Notebook atualizado"
+    assert resposta.json()["dono_id"] == item["dono_id"]
+    assert cliente.get("/equipamentos/", headers=bruno).json() == []
 
 
 def test_editar_muda_modelo_e_persiste_no_detalhe(cliente):

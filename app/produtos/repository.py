@@ -10,8 +10,8 @@ class EquipamentoRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def listar(self, dti=None, departamento=None, status=None):
-        consulta = self.db.query(Equipamento)
+    def listar(self, usuario_id: int, dti=None, departamento=None, status=None):
+        consulta = self.db.query(Equipamento).filter(Equipamento.dono_id == usuario_id)
         if dti:
             consulta = consulta.filter(Equipamento.dti.ilike(f"%{dti}%"))
         if departamento:
