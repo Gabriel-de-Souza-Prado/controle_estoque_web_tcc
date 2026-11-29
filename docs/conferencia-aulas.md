@@ -879,7 +879,33 @@ Conferência e correção:
   disponíveis para o FutureBuilder exibir normalmente. Mantido o teste de regressão.
 - Após a correção: **74 testes Flutter passaram**; dart analyze sem problemas;
   arquivos formatados. Build web com API_URL HTTPS concluído; publicação do ajuste
-  final em andamento.
+  final concluída conforme abaixo.
+
+### Publicação e conferência online do Encontro 11
+
+- [PR #11](https://github.com/Gabriel-de-Souza-Prado/controle_estoque_web_tcc/pull/11)
+  integrado à main no commit 7278304d1ec18b97e335b5571d798533c11a3427.
+  App: deploy dep-dc68f84ipgvc73c4m480, **live** em 29/11/2026 às 17:15:46
+  de Brasília. Publicação manual somente do frontend, sem mudança na configuração
+  da API/Neon e sem atuação em gestati-demo ou no My Workspace.
+- Conferência no app publicado com a conta sintética do Encontro 10 e um único
+  equipamento criado para esta prova: lista mostrou o registro, depois o modelo foi
+  alterado pela API enquanto a lista permanecia aberta. Ao tocar na linha antiga,
+  o detalhe mostrou o modelo atualizado, comprovando a nova busca pelo id.
+- Ao voltar sem edição pela interface, a lista manteve o modelo anterior, como
+  explica a aula: o Future da lista não é refeito só por voltar do detalhe.
+- O equipamento sintético foi removido pela API. Tocar na linha que ainda estava
+  na lista abriu o detalhe com Equipamento não encontrado e Tentar de novo.
+  Repetir a consulta manteve o 404 tratado e o botão disponível, sem exceção no console.
+- F5 no detalhe devolveu a listagem com Nenhum equipamento cadastrado, mantendo a
+  sessão válida. Sair devolveu o login. Nenhum equipamento de teste ficou no banco.
+- Carregamento prolongado, falha de rede e recuperação após nova tentativa foram
+  verificados com Completer/MockClient nos testes. O servidor publicado não foi
+  desligado nem teve sua configuração de segurança alterada para provocar falhas.
+- Console do navegador sem exceções na nova tentativa do detalhe e logs da API
+  sem registros de nível error na janela conferida após o deploy final.
+
+Os pontos encontrados nos Encontros 10 e 11 estão corrigidos, testados e publicados.
 
 ## Continuidade
 
@@ -904,7 +930,8 @@ do runApp e logout persistido. Validação local do cadastro, feedback de conex�
 retorno ao login por 401 nas operações foram corrigidos, publicados e verificados
 após autorização; os 72 testes daquela etapa passaram. O Encontro 11 confirmou
 listagem/detalhe e revelou a falha de erro assíncrono na nova tentativa do detalhe;
-ela foi corrigida, com 74 testes aprovados. Concluir a publicação e verificação do ajuste final.
+ela foi corrigida, com 74 testes aprovados, publicada e conferida online conforme
+as evidências acima.
 Continuar acompanhando as diferenças registradas
 sem reorganizar o código antes de considerar o restante do material e as decisões do usuário.
 Não presumir que todos os checklists dos documentos antigos representam requisitos já conferidos.
