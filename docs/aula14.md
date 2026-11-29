@@ -21,10 +21,27 @@ Nesta máquina, o Poetry está instalado na `.venv`. A partir da raiz também é
 | Endpoint (`tests/test_endpoints.py`) | Cadastro, hash, login, JWT, controllers, services, repositories e SQL | Navegador por TestClient; PostgreSQL por SQLite em memória |
 | Formulário (`frontend/test/formulario_test.dart`) | Tela, campos, botão Salvar e validators | Toques pelo WidgetTester; dados inválidos são barrados antes de precisar de API |
 | Lista (`frontend/test/lista_test.dart`) | Tela, EquipamentoService, EquipamentoRepository e conversão do JSON | Rede por MockClient; sessão por autenticação simulada |
+| Layout do login (`frontend/test/login_layout_test.dart`) | Tela, rolagem, campos, botão Entrar e navegação | Janela definida pelo WidgetTester; rede e sessão simuladas |
 
-O `conftest.py` configura variáveis de teste antes de importar a aplicação. Cada teste que usa a fixture `cliente` recebe um banco novo, vazio e em memória. Ao terminar, a conexão é descartada e as dependências são restauradas. O `.env` e o PostgreSQL local não são usados. Os 13 testes anteriores de `unittest` continuam sendo executados pelo pytest.
+O `conftest.py` configura variáveis de teste antes de importar a aplicação. Cada teste que usa a fixture `cliente` recebe um banco novo, vazio e em memória. Ao terminar, a conexão é descartada e as dependências são restauradas. O `.env` e o PostgreSQL local não são usados. Os testes de `unittest` continuam sendo executados pelo pytest, incluindo a proteção dos registros antigos sem dono.
 
-Cada teste segue **prepara → faz o pedido → confere**. Os novos endpoints cobrem criação com dono do token, ausência de token, estoque compartilhado, edição, exclusão, 404, DTI repetido, busca, senha errada, campo inválido e tokens inválidos/vencidos. Não basta verificar 200: a busca confere os DTIs retornados; a exclusão confere lista e detalhe; a edição lê o valor persistido.
+Cada teste segue **prepara → faz o pedido → confere**. Os endpoints cobrem criação com dono do token, ausência de token, isolamento entre contas na listagem e nos filtros, recusa de consulta/edição/exclusão por outra conta, edição pelo dono, exclusão, 404, DTI repetido, busca, senha errada, campo inválido e tokens inválidos/vencidos. Não basta verificar 200: a busca confere os DTIs retornados; a exclusão confere lista e detalhe; a edição lê o valor persistido. Enviar `dono_id` no JSON não permite escolher ou transferir a propriedade.
+
+Na revisão de **29/11/2026**, após restringir os equipamentos ao dono, a suíte completa do backend passou: **39 passed, 36 subtests passed**. A execução usou Python 3.14.8, pytest 9.2.0 e as dependências já instaladas nesta máquina, com SQLite em memória. Houve um aviso de descontinuação do uso de httpx no TestClient. O Flutter e a aplicação publicada não foram executados nesta revisão.
+
+Na correção posterior dos pontos do Encontro 07, em **29/11/2026**, a suíte passou
+com **55 testes e 36 subtestes**, usando as versões do `poetry.lock` numa pasta
+isolada de dependências de teste. Foram incluídos testes do histórico real do
+Alembic, das mensagens 422 em português e da comparação do dono no service.
+A migração de departamento preserva os registros anteriores com o marcador
+**Não informado** e mantém os departamentos de bancos que já estavam atualizados.
+O SQL PostgreSQL também foi gerado e conferido em modo offline; não houve conexão
+com o Neon. Permanece um aviso de descontinuação do httpx no TestClient.
+
+Após o ajuste do login do Encontro 08, a suíte Flutter passou com **62 testes**.
+Os dois testes de layout detectaram o defeito antes da correção. Depois, confirmaram
+o login por rolagem em janela de 360×320 e o limite de largura com acesso ao cadastro
+em tela de 1280×800. O analisador Dart não apontou problemas.
 
 ### Evidência: testes vistos passando e falhando
 
@@ -35,7 +52,7 @@ Verificação executada em **05/11/2026**, com alterações temporárias no cód
 | Filtro por DTI removido de `EquipamentoRepository.listar` | `test_busca_devolve_so_o_dti_que_combina` | `AssertionError`: retornou `['OUTRO002', 'DTI001']`, quando esperava `['DTI001']` | `1 passed` |
 | Validator do DTI devolvendo `null` | `formulário vazio mostra os campos obrigatórios sem chamar API` | `Found 0 widgets with text "Informe DTI"`; `+1 -1: Some tests failed` | `+2: All tests passed!` |
 
-As duas falhas foram desfeitas. Nenhuma alteração temporária faz parte da entrega. Foi usada a busca como regra da API porque o estoque compartilhado é uma adaptação autorizada pelo professor: retirar um isolamento por dono não representaria um defeito neste domínio.
+As duas falhas foram desfeitas. Nenhuma alteração temporária faz parte da entrega. A evidência acima registra a busca como regra da API. Na revisão do Encontro 01, o acesso passou a ser restrito ao dono: remover esse filtro também representa um defeito e deve ser detectado pelos testes de isolamento entre contas.
 
 Para repetir a demonstração, altere apenas uma regra por vez, rode o arquivo/teste indicado, observe a falha, restaure a linha e rode novamente. Nunca altere o resultado esperado do teste apenas para fazê-lo passar.
 
@@ -62,7 +79,7 @@ Esta é uma conferência técnica, não uma atribuição de nota. A avaliação 
 | --- | --- | --- |
 | Autenticação | 0,5 | Implementada: cadastro, senha em hash, login e JWT; testes fazem cadastro/login reais pela API |
 | CRUD | 0,5 | Implementado no app e na API, com verificação dos dados após editar/excluir |
-| Relacionamento | 0,5 | Adaptação autorizada: estoque compartilhado, com `dono_id` obtido do token; teste verifica acesso por outra conta sem trocar o autor |
+| Relacionamento | 0,5 | `dono_id` obtido do token; cada conta vê apenas seus equipamentos e recebe 404 ao tentar consultar, editar ou excluir um id de outra conta; testes também impedem a troca do dono pelo JSON |
 | Validação | 0,5 | Validators no formulário; schemas e regras na API; provas de recusas e validação |
 | Busca | 0,5 | Campo por DTI; filtro executado pela API no repository |
 | Feedback | 0,5 | Avisos de sucesso/erro, carregamento, lista vazia e nova tentativa |

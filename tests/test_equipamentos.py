@@ -14,6 +14,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.seguranca import criar_token
+from app.produtos.models import Equipamento
 from app.usuarios.models import Usuario
 
 
@@ -156,21 +157,37 @@ class EquipamentosTest(unittest.TestCase):
         so_status = self.client.get("/equipamentos/", params={"status": "No Estoque"}, headers=self.headers).json()
         self.assertEqual(len(so_status), 3)
 
-    def test_estoque_compartilhado_preserva_quem_cadastrou(self):
+    def test_outra_conta_nao_acessa_equipamento_do_dono(self):
         with self.sessoes() as db:
             db.add(Usuario(id=2, nome="Bia", email="bia@estoque.com", senha_hash="nao-usado"))
             db.commit()
         item = self.criar().json()
         outra_conta = {"Authorization": f"Bearer {criar_token(2)}"}
         lista = self.client.get("/equipamentos/", headers=outra_conta).json()
-        self.assertEqual(lista[0]["id"], item["id"])
-        self.assertEqual(lista[0]["dono_id"], 1)
+        self.assertEqual(lista, [])
         detalhe = self.client.get(f"/equipamentos/{item['id']}", headers=outra_conta)
-        self.assertEqual(detalhe.status_code, 200)
+        self.assertEqual(detalhe.status_code, 404)
         editado = self.client.patch(f"/equipamentos/{item['id']}", json={"modelo": "Modelo atualizado"}, headers=outra_conta)
-        self.assertEqual(editado.status_code, 200)
-        self.assertEqual(editado.json()["dono_id"], 1)
-        self.assertEqual(self.client.delete(f"/equipamentos/{item['id']}", headers=outra_conta).status_code, 204)
+        self.assertEqual(editado.status_code, 404)
+        self.assertEqual(self.client.delete(f"/equipamentos/{item['id']}", headers=outra_conta).status_code, 404)
+        preservado = self.client.get(f"/equipamentos/{item['id']}", headers=self.headers)
+        self.assertEqual(preservado.status_code, 200)
+        self.assertEqual(preservado.json(), item)
+
+    def test_registro_antigo_sem_dono_nao_fica_publico(self):
+        with self.sessoes() as db:
+            equipamento = Equipamento(**self.dados, dono_id=None)
+            db.add(equipamento)
+            db.commit()
+            equipamento_id = equipamento.id
+
+        self.assertEqual(self.client.get("/equipamentos/", headers=self.headers).json(), [])
+        caminho = f"/equipamentos/{equipamento_id}"
+        self.assertEqual(self.client.get(caminho, headers=self.headers).status_code, 404)
+        self.assertEqual(self.atualizar(equipamento_id, modelo="Novo modelo").status_code, 404)
+        self.assertEqual(self.client.delete(caminho, headers=self.headers).status_code, 404)
+        with self.sessoes() as db:
+            self.assertIsNotNone(db.get(Equipamento, equipamento_id))
 
 
 if __name__ == "__main__":

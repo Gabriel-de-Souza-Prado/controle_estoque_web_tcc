@@ -1,10 +1,12 @@
 import os
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from app.produtos.erros import DtiJaCadastrado, EquipamentoNaoEncontrado, SituacaoInvalida
 from app.usuarios.erros import CredenciaisInvalidas, EmailJaCadastrado
+from app.validacao import traduzir_erros
 import uvicorn
 
 # Importando os controllers
@@ -21,6 +23,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+def dados_invalidos(request: Request, erro: RequestValidationError):
+    return JSONResponse(status_code=422, content={"detail": traduzir_erros(erro.errors())})
 
 
 @app.exception_handler(EquipamentoNaoEncontrado)

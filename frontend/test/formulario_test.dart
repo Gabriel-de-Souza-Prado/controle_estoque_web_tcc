@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/screens/formulario_screen.dart';
 
 Future<void> abrirOFormulario(WidgetTester tester) async {
-  // A tela abaixo evita o caso do F5, que retorna à lista.
+  // Abre o formulário sobre uma tela anterior, como na navegação pelo app.
   await tester.pumpWidget(const MaterialApp(home: Scaffold()));
   Navigator.of(tester.element(find.byType(Scaffold)))
       .push(MaterialPageRoute(builder: (_) => const FormularioScreen()));

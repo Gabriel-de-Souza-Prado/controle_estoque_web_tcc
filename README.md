@@ -44,6 +44,13 @@ if (-not (Test-Path .env)) {
 
 A documentação interativa abre em [`127.0.0.1:8000/docs`](http://127.0.0.1:8000/docs). O SQLite guarda os dados em `controle_estoque.db`. Para usar um PostgreSQL local, crie o banco, configure `DATABASE_URL` no formato indicado em `.env.example` e execute as mesmas migrações.
 
+A migração que inclui `departamento` preserva os equipamentos antigos e preenche
+esse campo com **Não informado** antes de torná-lo obrigatório. Esse marcador é
+usado apenas para o legado: novos cadastros continuam exigindo o departamento.
+A revisão `f7b92e2feb71` foi corrigida mantendo sua identificação; se o banco já
+registra essa revisão como aplicada, `upgrade head` não a executa novamente nem
+altera os departamentos existentes. Não é necessário apagar o banco.
+
 Em outro terminal, na raiz do projeto, rode o Flutter:
 
 ```powershell
@@ -57,15 +64,44 @@ Para Chrome, use `-d chrome`. O app fica em [`localhost:5000`](http://localhost:
 
 ## Funcionalidades do app
 
+As [regras de negócio](docs/regras-de-negocio.md) descrevem a identificação única
+por DTI, as situações permitidas, a justificativa de manutenção, o acesso por dono
+e a conta única por e-mail.
+
 O cadastro cria uma conta e faz login. A sessão fica disponível via Provider. O token é persistido pelo `TokenRepository`, com `shared_preferences`; no navegador, ele fica no armazenamento local. Antes de abrir o app, o `AuthService` tenta restaurar a sessão usando `GET /usuarios/eu`. Sair apaga o token. Os tokens vencem após 60 minutos.
+
+As rotas têm nomes definidos em `frontend/lib/routes.dart`, ligados às telas na
+tabela do `main.dart`. As rotas internas passam por `RotaProtegida`: sem sessão,
+mostram o login. O `AuthService` fica acima do `MaterialApp`, em um
+`ChangeNotifierProvider`; as telas usam `context.read` para executar ações e
+`context.watch` para acompanhar a sessão, sem recebê-la pelo construtor.
+`pushNamed` abre uma tela sobre a atual; `pushReplacementNamed` substitui a tela
+no login e na troca de seção pelo menu. Ao sair, `pushNamedAndRemoveUntil`
+limpa a pilha. Recarregar a página tenta restaurar o token salvo e confirmar o
+usuário na API antes de mostrar uma tela protegida.
+O `main.dart` também trata acessos ao detalhe sem id e ao formulário como primeira
+rota, mostrando a listagem protegida. As telas de detalhe e formulário não precisam
+importar ou construir outras telas.
+
+O login fica centralizado em uma caixa de até 400 pixels, com rolagem para
+janelas baixas e teclado de e-mail no campo correspondente.
 
 O app lista, consulta, cria, edita e exclui equipamentos pelas camadas tela → `EquipamentoService` → `EquipamentoRepository`. Os pedidos protegidos enviam `Authorization: Bearer <token>`. O botão **+** abre `FormularioScreen` vazio; **Editar** abre o mesmo formulário preenchido. O formulário envia os campos DTI, modelo, número de série, categoria, status, departamento e observação. A API atribui o id e registra o usuário que cadastrou o equipamento.
 
 A validação acontece nas duas pontas: `Form`, `TextFormField` e seus validadores conferem os campos antes do envio; a API repete as validações e aplica as regras do banco. DTI repetido retorna **409**, campos inválidos retornam **422** e status inválido ou manutenção sem observação retornam **400**. As mensagens da API aparecem na tela, mantendo os dados digitados. As regras valem também para a edição parcial por `PATCH`.
 
+`app/validacao.py` traduz as mensagens de validação para português na camada HTTP,
+incluindo campo ausente, limites de tamanho, tipos incorretos e e-mail inválido.
+O handler no `main.py` mantém o formato `detail` com `loc` e `msg` lido pelo Flutter,
+sem repetir os valores enviados na requisição, como a senha.
+
 **Excluir** pede confirmação com modelo e DTI. Cancelar não envia o pedido. Depois de criar, editar ou excluir com sucesso, a tela fecha com `true`; quem a abriu busca a lista de novo, ou repassa o resultado à lista. A lista vem da API em ordem de modelo e DTI. Ao recarregar a página na rota do formulário sem uma tela anterior, o app mostra a lista.
 
-O estoque é compartilhado: usuários autenticados podem consultar e alterar os equipamentos. `dono_id` identifica quem cadastrou; ele não restringe a visualização. As regras de empréstimo do exemplo de biblioteca não fazem parte deste domínio. A tela de movimentações ainda é provisória.
+Cada usuário vê e gerencia apenas os equipamentos que cadastrou. A API obtém a identidade pelo token e restringe a listagem, a busca, os filtros, o detalhe, a edição e a exclusão pelo `dono_id`. Consultar ou alterar um id de outra conta retorna **404**, como um registro inexistente. O cliente não escolhe nem troca o dono pelo JSON. Registros antigos sem `dono_id` ficam fora das consultas; esta mudança não atribui donos a esses registros. O DTI continua único no sistema inteiro. A tela de movimentações ainda é provisória.
+
+Na consulta por id, o repository busca o equipamento e o service compara seu
+`dono_id` com o usuário autenticado antes de devolver, editar ou excluir. Na listagem,
+o repository aplica o filtro do dono diretamente na consulta ao banco.
 
 ### Aula 13 — busca, filtro e avisos
 
@@ -79,7 +115,7 @@ O chip **Só no estoque** envia `status=No Estoque`. Ele combina com a busca: po
 
 - [x] **Autenticação:** cadastro, login, sessão persistida e rotas protegidas. Prova: sair, tentar abrir a lista sem sessão e entrar novamente.
 - [x] **CRUD:** botão +, detalhe, edição e exclusão com confirmação. Prova: criar, editar e excluir um equipamento; conferir a lista após cada ação.
-- [x] **Relacionamento com o usuário:** `dono_id` vem do usuário autenticado, nunca de um campo do formulário. **Adaptação autorizada pelo professor:** estoque compartilhado entre os técnicos. Prova: criar com uma conta e consultar/editar com outra; o `dono_id` continua identificando quem cadastrou.
+- [x] **Relacionamento com o usuário:** `dono_id` vem do usuário autenticado, nunca de um campo do formulário. Cada conta acessa apenas seus equipamentos. Prova: criar com uma conta, entrar com outra e conferir que o registro não aparece; tentar consultar, editar e excluir o id pela API e receber 404.
 - [x] **Validação nas duas pontas:** validadores no formulário e schemas/regras na API. Prova: campo vazio no app, DTI repetido (409) e campo inválido no `/docs` (422); a mensagem aparece sem perder os campos.
 - [x] **Busca/filtro:** busca parcial por DTI e chip Só no estoque, feitos pela API. Prova: busca com resultado, busca sem resultado, chip combinado com busca e × para limpar; conferir os parâmetros na aba Network.
 - [x] **Feedback visual:** avisos verdes/vermelhos nas ações e estados de carregamento, erro e lista vazia. Prova: salvar, provocar uma recusa e excluir.
@@ -91,8 +127,8 @@ O chip **Só no estoque** envia `status=No Estoque`. Ele combina com a busca: po
 3. Buscar `demo`, confirmar o pedido `?dti=demo` no Network e testar `xyz` (nenhum resultado).
 4. Limpar a busca com ×. Ligar **Só no estoque**, combinar com a busca e depois desligar o chip. Um equipamento **Em Uso** deve ficar fora do filtro.
 5. Tentar cadastrar o mesmo DTI para demonstrar o 409, a mensagem detalhada, o aviso vermelho e os campos preservados.
-6. Entrar com outra conta e conferir o mesmo estoque compartilhado, conforme a adaptação autorizada.
-7. Cancelar uma exclusão e depois confirmar outra; conferir o aviso verde, a atualização da lista e sair.
+6. Anotar o id do equipamento, sair e entrar com outra conta. Conferir que ele não aparece na lista nem na busca; pelo `/docs`, tentar consultar, editar e excluir esse id com o token da segunda conta e conferir o 404.
+7. Voltar à conta que criou o equipamento. Cancelar uma exclusão e depois confirmar outra; conferir o aviso verde, a atualização da lista e sair.
 8. Executar as verificações abaixo. Na entrega, usar o link do mesmo repositório nos campos de backend e frontend.
 
 ## Rotas principais
@@ -140,9 +176,16 @@ flutter test test/formulario_test.dart
 flutter test test/lista_test.dart
 ```
 
-O backend tem **30 testes**, incluindo os 28 casos de negócio e dois testes da entrada da API, que conferem o redirecionamento para o app e o status local. A fixture `cliente`, em `conftest.py`, cria um SQLite em memória por teste e substitui a conexão da API. Os testes novos criam a conta e fazem login pelas rotas HTTP antes das operações; cobrem busca, CRUD, recusas, dono do token e estoque compartilhado. O PostgreSQL local não é aberto.
+O backend tem **55 testes**, incluindo os casos de negócio e dois testes da entrada da API, que conferem o redirecionamento para o app e o status local. A fixture `cliente`, em `conftest.py`, cria um SQLite em memória por teste e substitui a conexão da API. Os testes de endpoints criam a conta e fazem login pelas rotas HTTP antes das operações; cobrem busca, CRUD, recusas e isolamento por dono na listagem, nos filtros e no acesso por id. Também conferem que enviar `dono_id` no JSON não permite escolher ou trocar o dono. O PostgreSQL local não é aberto.
 
-O Flutter tem **60 testes**, com HTTP e armazenamento de sessão simulados. `formulario_test.dart` verifica validação sem API; `lista_test.dart` verifica os dados recebidos e a lista vazia; os testes anteriores cobrem autenticação, CRUD, busca/filtro, navegação, avisos, recusas e contratos HTTP.
+`tests/test_migracoes.py` aplica o histórico real do Alembic em arquivos SQLite
+temporários: banco vazio, atualização com equipamentos antigos, downgrade e
+reaplicação, além de conferir que um banco já atualizado mantém seus departamentos.
+`tests/test_validacao.py` verifica as respostas em português e a preservação dos
+registros após uma recusa. `tests/test_service.py` verifica a decisão sobre o dono
+com um repositório simulado, sem HTTP e sem banco.
+
+O Flutter tem **62 testes**, com HTTP e armazenamento de sessão simulados. `formulario_test.dart` verifica validação sem API; `lista_test.dart` verifica os dados recebidos e a lista vazia; `login_layout_test.dart` verifica login com rolagem em janela baixa e campos centralizados em tela ampla. Os demais testes cobrem autenticação, CRUD, busca/filtro, navegação, avisos, recusas e contratos HTTP.
 
 As duas pontas foram vistas falhando com uma regra temporariamente quebrada e passando após a restauração. Veja a [evidência e os detalhes da aula 14](docs/aula14.md).
 

@@ -17,7 +17,7 @@ def listar(
     servico: EquipamentoService = Depends(obter_equipamento_service),
     usuario_logado: Usuario = Depends(get_current_user),
 ):
-    return servico.listar(dti, departamento, status)
+    return servico.listar(usuario_logado.id, dti, departamento, status)
 
 
 @router.post("/", response_model=schemas.EquipamentoPublico, status_code=201)
@@ -35,7 +35,7 @@ def buscar(
     servico: EquipamentoService = Depends(obter_equipamento_service),
     usuario_logado: Usuario = Depends(get_current_user),
 ):
-    return servico.buscar(equipamento_id)
+    return servico.buscar(usuario_logado.id, equipamento_id)
 
 
 @router.patch("/{equipamento_id}", response_model=schemas.EquipamentoPublico)
@@ -45,7 +45,7 @@ def atualizar(
     servico: EquipamentoService = Depends(obter_equipamento_service),
     usuario_logado: Usuario = Depends(get_current_user),
 ):
-    return servico.atualizar(equipamento_id, dados)
+    return servico.atualizar(usuario_logado.id, equipamento_id, dados)
 
 
 @router.delete("/{equipamento_id}", status_code=204)
@@ -54,4 +54,4 @@ def apagar(
     servico: EquipamentoService = Depends(obter_equipamento_service),
     usuario_logado: Usuario = Depends(get_current_user),
 ):
-    servico.excluir(equipamento_id)
+    servico.excluir(usuario_logado.id, equipamento_id)
