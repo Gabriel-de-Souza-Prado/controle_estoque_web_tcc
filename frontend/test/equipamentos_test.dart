@@ -403,6 +403,154 @@ void main() {
     expect(estoque.pedidos, isEmpty);
   });
 
+  test(
+    '401 em qualquer operação apaga a sessão e o token persistido',
+    () async {
+      final operacoes = <Future<Object?> Function(EquipamentoService)>[
+        (service) => service.listar(),
+        (service) => service.buscar(1),
+        (service) => service.criar(dados),
+        (service) => service.atualizar(1, dados),
+        (service) async {
+          await service.excluir(1);
+          return null;
+        },
+      ];
+      for (final operacao in operacoes) {
+        final auth = await sessao();
+        final service = EquipamentoService(
+          EquipamentoRepository(
+            cliente: MockClient(
+              (_) async => EstoqueSimulado.resposta({
+                'detail': 'Token invalido ou vencido',
+              }, 401),
+            ),
+          ),
+          auth,
+        );
+        await expectLater(
+          operacao(service),
+          throwsA(
+            isA<ErroDeEquipamentos>().having(
+              (erro) => erro.mensagem,
+              'mensagem',
+              'Sua sessão expirou. Entre novamente.',
+            ),
+          ),
+        );
+        expect(auth.logado, isFalse);
+        expect(auth.token, isNull);
+        expect(auth.usuarioAtual, isNull);
+        expect(
+          (await SharedPreferences.getInstance()).getString('token'),
+          isNull,
+        );
+      }
+    },
+  );
+
+  test('falha de rede e resposta 500 preservam a sessão', () async {
+    for (final foraDoAr in [true, false]) {
+      final auth = await sessao();
+      final service = EquipamentoService(
+        EquipamentoRepository(
+          cliente: MockClient((_) async {
+            if (foraDoAr) throw http.ClientException('offline');
+            return http.Response('Internal Server Error', 500);
+          }),
+        ),
+        auth,
+      );
+      await expectLater(service.listar(), throwsA(isA<ErroDeEquipamentos>()));
+      expect(auth.logado, isTrue);
+      expect(auth.token, 'token-teste');
+      expect(
+        (await SharedPreferences.getInstance()).getString('token'),
+        'token-teste',
+      );
+    }
+  });
+
+  test('401 atrasado de um token anterior não encerra a sessão nova', () async {
+    SharedPreferences.setMockInitialValues({});
+    var entradas = 0;
+    final auth = AuthService(
+      UsuarioRepository(
+        cliente: MockClient((pedido) async {
+          if (pedido.url.path.endsWith('/login')) {
+            return EstoqueSimulado.resposta({
+              'access_token': 'token-${++entradas}',
+            }, 200);
+          }
+          return EstoqueSimulado.resposta({
+            'id': 1,
+            'nome': 'Ana',
+            'email': 'ana@estoque.com',
+          }, 200);
+        }),
+      ),
+    );
+    await auth.entrar('ana@estoque.com', 'segredo123');
+    final respostaAntiga = Completer<http.Response>();
+    final service = EquipamentoService(
+      EquipamentoRepository(cliente: MockClient((_) => respostaAntiga.future)),
+      auth,
+    );
+    final pedidoAntigo = service.listar();
+    await auth.sair();
+    await auth.entrar('ana@estoque.com', 'segredo123');
+    final recusaEsperada = expectLater(
+      pedidoAntigo,
+      throwsA(isA<ErroDeEquipamentos>()),
+    );
+    respostaAntiga.complete(
+      EstoqueSimulado.resposta({'detail': 'Token invalido ou vencido'}, 401),
+    );
+    await recusaEsperada;
+    expect(auth.logado, isTrue);
+    expect(auth.token, 'token-2');
+    expect(
+      (await SharedPreferences.getInstance()).getString('token'),
+      'token-2',
+    );
+  });
+
+  for (final metodo in ['GET', 'POST']) {
+    testWidgets('401 durante $metodo mostra login e impede reabrir a lista', (
+      tester,
+    ) async {
+      final estoque = EstoqueSimulado();
+      await abrirEstoque(tester, estoque);
+      final auth = tester
+          .element(find.byType(ProdutosScreen))
+          .read<AuthService>();
+      estoque.metodoRecusado = metodo;
+      estoque.codigoRecusa = 401;
+      if (metodo == 'GET') {
+        await tester.enterText(find.byType(TextField), '001');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+      } else {
+        await preencher(tester);
+        await tester.ensureVisible(find.text('Salvar'));
+        await tester.tap(find.text('Salvar'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(ProdutosScreen), findsNothing);
+      expect(find.byType(FormularioScreen), findsNothing);
+      expect(auth.logado, isFalse);
+      expect(
+        (await SharedPreferences.getInstance()).getString('token'),
+        isNull,
+      );
+      Navigator.of(tester.element(find.byType(LoginScreen)))
+          .pushNamed(AppRoutes.produtos);
+      await tester.pumpAndSettle();
+      expect(find.byType(ProdutosScreen), findsNothing);
+      expect(find.byType(LoginScreen), findsOneWidget);
+    });
+  }
+
   test('o serviço traduz 422 removendo o prefixo Value error', () async {
     final estoque = EstoqueSimulado()
       ..metodoRecusado = 'POST'
@@ -442,7 +590,7 @@ void main() {
         isA<ErroDeEquipamentos>().having(
           (e) => e.mensagem,
           'mensagem',
-          contains('API'),
+          'Não consegui conectar ao servidor. Tente novamente em instantes.',
         ),
       ),
     );

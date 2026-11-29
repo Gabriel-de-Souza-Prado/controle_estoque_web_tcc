@@ -48,10 +48,15 @@ class EquipamentoService {
     try {
       return await operacao(token);
     } on RecusaDaApi catch (e) {
+      // Uma resposta antiga não deve encerrar uma sessão iniciada depois dela.
+      if (e.status == 401 && auth.token == token) {
+        await auth.sair();
+        throw ErroDeEquipamentos('Sua sessão expirou. Entre novamente.');
+      }
       throw ErroDeEquipamentos(e.mensagem);
     } on Exception {
       throw ErroDeEquipamentos(
-        'Não consegui falar com a API. O servidor está rodando?',
+        'Não consegui conectar ao servidor. Tente novamente em instantes.',
       );
     }
   }

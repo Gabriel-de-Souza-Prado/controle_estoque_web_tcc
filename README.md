@@ -70,6 +70,16 @@ e a conta única por e-mail.
 
 O cadastro cria uma conta e faz login. A sessão fica disponível via Provider. O token é persistido pelo `TokenRepository`, com `shared_preferences`; no navegador, ele fica no armazenamento local. Antes de abrir o app, o `AuthService` tenta restaurar a sessão usando `GET /usuarios/eu`. Sair apaga o token. Os tokens vencem após 60 minutos.
 
+O cadastro envia `POST /usuarios/` pelas camadas tela → service → repository;
+recusas como e-mail repetido (409) ou campo inválido (422) aparecem na tela.
+Antes de enviar, o `AuthService` recusa campos vazios, nome com menos de dois
+caracteres, e-mail sem formato básico válido e senha com menos de seis caracteres.
+Nome e e-mail são aparados nas bordas; a senha é preservada como foi digitada.
+Uma resposta 401 durante uma operação de equipamentos encerra a sessão e o guarda
+mostra o login. Falhas de conexão ou respostas 500 preservam a sessão para nova tentativa.
+Ao restaurar, uma resposta 401 apaga o token guardado. Se a API estiver indisponível,
+o app abre no login e mantém o token para conferir na próxima abertura.
+
 As rotas têm nomes definidos em `frontend/lib/routes.dart`, ligados às telas na
 tabela do `main.dart`. As rotas internas passam por `RotaProtegida`: sem sessão,
 mostram o login. O `AuthService` fica acima do `MaterialApp`, em um
@@ -185,7 +195,7 @@ reaplicação, além de conferir que um banco já atualizado mantém seus depart
 registros após uma recusa. `tests/test_service.py` verifica a decisão sobre o dono
 com um repositório simulado, sem HTTP e sem banco.
 
-O Flutter tem **62 testes**, com HTTP e armazenamento de sessão simulados. `formulario_test.dart` verifica validação sem API; `lista_test.dart` verifica os dados recebidos e a lista vazia; `login_layout_test.dart` verifica login com rolagem em janela baixa e campos centralizados em tela ampla. Os demais testes cobrem autenticação, CRUD, busca/filtro, navegação, avisos, recusas e contratos HTTP.
+O Flutter tem **72 testes**, com HTTP e armazenamento de sessão simulados. `formulario_test.dart` verifica validação sem API; `lista_test.dart` verifica os dados recebidos e a lista vazia; `login_layout_test.dart` verifica login com rolagem em janela baixa e campos centralizados em tela ampla. Os demais testes cobrem autenticação, CRUD, busca/filtro, navegação, avisos, recusas e contratos HTTP.
 
 As duas pontas foram vistas falhando com uma regra temporariamente quebrada e passando após a restauração. Veja a [evidência e os detalhes da aula 14](docs/aula14.md).
 
