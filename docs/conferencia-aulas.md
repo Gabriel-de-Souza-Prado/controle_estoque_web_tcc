@@ -526,7 +526,8 @@ Verificação executada nesta revisão:
 A pendência de layout do Encontro 08 está resolvida na cópia local. A compilação
 de produção e o CORS são conferidos localmente; a validação final deve repetir
 login, identidade, isolamento, CRUD, busca, recusas e logout no sistema publicado,
-com as alterações efetivamente enviadas. A publicação/validação online continua pendente.
+com as alterações efetivamente enviadas. Naquela etapa, a publicação/validação online
+ainda estava pendente; ela foi concluída após a correção do Encontro 09, conforme abaixo.
 
 ## Encontro 09
 
@@ -621,7 +622,57 @@ Verificação:
   o usuário confirmou WEB III - ESTOQUE e proibiu alterações no gestati-demo,
   seu TCC pronto, e nos recursos do My Workspace. Somente os serviços
   progweb3-estoque-app e progweb3-estoque-api foram identificados no workspace
-  autorizado. Ambos usam o repositório confirmado e a branch main; publicação em andamento.
+  autorizado. Ambos usam o repositório confirmado e a branch main; a publicação foi
+  concluída conforme o registro abaixo.
+
+### Publicação e validação real online — 29/11/2026
+
+- Correções dos Encontros 01, 07, 08 e 09 enviadas pela branch
+  correcoes/encontros-01-a-09 e integradas pelo
+  [Pull Request #8](https://github.com/Gabriel-de-Souza-Prado/controle_estoque_web_tcc/pull/8).
+  Commit publicado: acd07bbaec6dcce04562eb41606d768154357d14.
+- Antes de publicar, a suíte da API passou novamente: **55 testes e 36 subtestes**,
+  com dependências do poetry.lock. Permanece apenas o aviso conhecido do TestClient/httpx.
+  Flutter: **62 testes**, análise Dart sem problemas e build web com API_URL HTTPS.
+- Após o merge, os históricos e eventos não mostraram novos builds/deploys;
+  foi necessário iniciar a publicação manual dos dois serviços existentes,
+  sem mudar configurações, criar infraestrutura ou atuar em outro workspace.
+- API progweb3-estoque-api: deploy dep-dc67tou8bjmc739pq5m0, **live** às
+  16:38:16 de Brasília. App progweb3-estoque-app: deploy dep-dc67tr68bjmc739pqaj0,
+  **live** às 16:38:36. Ambos apontam para o commit publicado acima.
+- Logs da nova instância da API confirmaram Alembic com PostgresqlImpl e
+  Application startup complete. O startup executa upgrade head antes do Uvicorn.
+  Não foram executados downgrade, backfill forçado ou atribuição de donos no Neon.
+- Validação pela API pública, com duas contas sintéticas: cadastro 201, login e
+  identidade 200, senha incorreta/ausência de token 401, criação 201 com dono do
+  token apesar de dono_id forjado, lista/busca isoladas, GET/PATCH/DELETE alheios
+  404, edição parcial preservando dono/departamento, DTI duplicado 409,
+  manutenção sem observação 400, limite de modelo 422 em português sem input/ctx,
+  exclusão própria 204 e consulta posterior 404. CORS confirmou a origem HTTPS
+  inclusive nas recusas e no preflight de PATCH.
+- O verificador inicialmente tentou interpretar o texto OK do preflight como JSON;
+  a leitura foi corrigida e a verificação CORS concluída. Era um problema do
+  script de verificação, sem alteração necessária na aplicação.
+- Validação no navegador com o app publicado: novo layout do login, autenticação,
+  usuário no menu/perfil, restauração após F5, detalhe sem argumentos mostrando
+  lista, formulário como primeira rota após F5 mostrando lista, criação, busca por
+  DTI, consulta, edição, manutenção sem observação recusada na tela, correção e
+  salvamento. Diálogo de exclusão aberto e cancelado, preservando o equipamento;
+  a exclusão efetiva e o 404 posterior foram verificados pela API.
+- Logout mostrou Sessão encerrada, o voltar não reabriu dados, e acesso direto
+  a /perfil sem sessão mostrou login. Em viewport 360×320, a rolagem tornou botão
+  e link de cadastro acessíveis, sem transbordamento. Viewport restaurado ao final.
+- Todos os equipamentos criados pela verificação foram removidos e a conta usada
+  no navegador ficou com lista vazia. Permanecem somente duas contas sintéticas
+  de verificação, sem equipamentos, pois a API não tem exclusão de contas.
+  Nenhuma senha ou token de teste foi incluído na documentação/repositório.
+- Nenhum erro no console do navegador ou nos logs de aplicação da API na janela
+  verificada após o deploy. gestati-demo e os recursos do My Workspace não foram
+  acessados nem alterados.
+
+As pendências de organização das rotas, publicação e validação online desta etapa
+estão resolvidas. A revisão das aulas seguintes continua necessária para os pontos
+de cadastro/formulário e demais diferenças já registradas.
 
 ## Continuidade
 
@@ -633,11 +684,12 @@ O Encontro 07 confirmou o acesso por dono, o retorno 404 para acesso alheio,
 o histórico com Alembic e a busca no banco. A falha da migração de departamento,
 a tradução restante e a comparação do dono foram corrigidas e validadas conforme acima.
 O Encontro 08 confirmou a arquitetura do frontend e o fluxo de login. O layout do
-login foi corrigido e a suíte passou com 62 testes. Permanece a publicação/validação real online.
+login foi corrigido e a suíte passou com 62 testes. A publicação/validação online
+foi concluída após a correção do Encontro 09.
 O Encontro 09 confirmou Provider, rotas nomeadas, guarda, menu e logout. A montagem
 direta da listagem em duas telas foi centralizada no main.dart; os 62 testes passaram,
-a análise não apontou problemas e o build web foi gerado. Resta concluir a publicação
-e a validação real online no workspace WEB III - ESTOQUE confirmado pelo usuário.
+a análise não apontou problemas e o build web foi gerado. As correções estão
+publicadas e verificadas no workspace WEB III - ESTOQUE confirmado pelo usuário.
 Continuar acompanhando as diferenças registradas
 sem reorganizar o código antes de considerar o restante do material e as decisões do usuário.
 Não presumir que todos os checklists dos documentos antigos representam requisitos já conferidos.

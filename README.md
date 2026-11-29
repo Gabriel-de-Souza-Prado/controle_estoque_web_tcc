@@ -232,6 +232,14 @@ As APIs gratuitas do mesmo workspace do Render compartilham 750 horas mensais. O
 
 O banco PostgreSQL é hospedado no projeto `progweb3-estoque` do Neon, na região AWS N. Virginia. Os serviços do Render pertencem ao workspace **WEB III - ESTOQUE**.
 
+As correções de acesso por dono, validação em português, layout de login e
+composição das rotas foram publicadas em **29/11/2026**, pelo
+[PR #8](https://github.com/Gabriel-de-Souza-Prado/controle_estoque_web_tcc/pull/8)
+(commit `acd07bb`). App e API ficaram `live`; a verificação online cobriu
+autenticação, sessão, CRUD, busca, recusas, isolamento entre contas e CORS.
+As evidências e os limites de cada verificação estão em
+[docs/conferencia-aulas.md](docs/conferencia-aulas.md).
+
 A API usa o plano Free e pode levar cerca de um minuto para responder após ficar ociosa.
 
 Abrir a raiz da API no navegador também leva ao app. O formulário de login aparece automaticamente para quem ainda está sem sessão.
