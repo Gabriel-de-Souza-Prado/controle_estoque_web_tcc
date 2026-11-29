@@ -1,5 +1,11 @@
 # Aula 14 — testes, rubrica e preparação para a nuvem
 
+Este documento contém registros anteriores à revisão atual. Os itens abaixo que
+descrevem publicação futura representam aquele estágio do projeto. Em 29/11/2026,
+as correções foram publicadas e verificadas no app/API do workspace WEB III - ESTOQUE.
+O estado atual e as evidências estão em [conferencia-aulas.md](conferencia-aulas.md),
+na seção de publicação após o Encontro 09.
+
 ## Parte 1 — testes do projeto
 
 Na raiz deste projeto fica o backend; não existe uma pasta `backend/`. O frontend fica em `frontend/`.
